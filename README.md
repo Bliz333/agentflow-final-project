@@ -4,6 +4,9 @@
 [Bliz333/agentflow-final-project](https://github.com/Bliz333/agentflow-final-project) (public; submitted on
 Canvas by its link).
 
+**Part 3** (weight-space programming: GPT-6 Astra writes policy networks from scratch against the week 7 PPO, and
+a PPO trainer for an open 7B model) is self-contained in [`part3/`](part3/README.md).
+
 ## Part 1 — Bamboogle
 
 Replication of three Bamboogle rows of Table 1 of **AgentFlow** (Li et al., 2025,

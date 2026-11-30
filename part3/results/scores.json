@@ -1,0 +1,80 @@
+{
+ "Blackjack": {
+  "ppo": {
+   "mean": -0.07641,
+   "se": 0.003012508235849109,
+   "episodes": 100000,
+   "seed": 2
+  },
+  "written": {
+   "mean": -0.05139,
+   "se": 0.003011806997271553,
+   "episodes": 100000
+  }
+ },
+ "CartPole": {
+  "ppo": {
+   "mean": 500.0,
+   "se": 0.0,
+   "episodes": 1000,
+   "seed": 0
+  },
+  "written": {
+   "mean": 500.0,
+   "se": 0.0,
+   "episodes": 1000
+  }
+ },
+ "CliffWalking": {
+  "ppo": {
+   "mean": -13.588,
+   "se": 0.2287062801117682,
+   "episodes": 1000,
+   "seed": 0
+  },
+  "written": {
+   "mean": -13.0,
+   "se": 0.0,
+   "episodes": 1000
+  }
+ },
+ "InvertedPendulum": {
+  "ppo": {
+   "mean": 1000.0,
+   "se": 0.0,
+   "episodes": 1000,
+   "seed": 0
+  },
+  "written": {
+   "mean": 1000.0,
+   "se": 0.0,
+   "episodes": 1000
+  }
+ },
+ "LunarLander": {
+  "ppo": {
+   "mean": 1.8168230307172848,
+   "se": 2.6520718953077007,
+   "episodes": 1000,
+   "seed": 6
+  },
+  "written": {
+   "mean": 238.46996128879476,
+   "se": 3.343928034021568,
+   "episodes": 1000
+  }
+ },
+ "HalfCheetah": {
+  "ppo": {
+   "mean": 1594.9010195879493,
+   "se": 10.127820447490613,
+   "episodes": 1000,
+   "seed": 4
+  },
+  "written": {
+   "mean": -753.1053282364726,
+   "se": 1.5199504306948475,
+   "episodes": 1000
+  }
+ }
+}
