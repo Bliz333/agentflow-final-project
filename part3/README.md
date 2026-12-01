@@ -5,7 +5,7 @@ Experiment 5 of **Sparks of Weight-Space Programming** (Takehi, Teoh, Zhang & Kh
 on the five environments of weeks 5 and 7: GPT-6 Astra writes a policy network's weights from scratch, in one
 reply, with no tools and without ever running the network, and we score it against the week 7 PPO networks
 of the same architecture. Then a sixth environment where Astra does not beat PPO, and a PyTorch trainer that
-would teach an open 7B model to do the same.
+would teach an open 7B model to do the same; for extra credit, an experiment of WeightCode replicated on the CPU.
 
 | File | What it is |
 |---|---|
@@ -16,7 +16,8 @@ would teach an open 7B model to do the same.
 | [`trainer.py`](trainer.py) | PPO with LoRA on Qwen2.5-7B-Instruct over those tasks; [`trainer.sbatch`](trainer.sbatch) runs it on Explorer |
 | [`runs/gpt-6-astra/`](runs/gpt-6-astra/) | Every prompt sent to Astra, its reply and the Codex event log (reasoning summaries, token counts) |
 | [`networks/`](networks/) | The networks Astra wrote |
-| [`test_part3.py`](test_part3.py) | Tests without an LLM: the reader, the prompt, the scorer |
+| [`test_part3.py`](test_part3.py) | Tests without an LLM: the reader, the prompt, the scorer, the reward |
+| [`weightcode/`](weightcode/) | Extra credit: a new WeightCode session on SCAN with Claude Opus 5.5, and its test reading |
 
 ## 1. Astra against PPO on the five week 5 environments
 
@@ -162,7 +163,45 @@ for 2 epochs, minibatches of 2 replies:
 An open 7B writes networks that play about as well as the zero network, against Astra's in section 1: that is
 the gap the trainer is for. As the assignment asks, we stopped after one step.
 
-## 4. How to run
+## 4. Extra credit: a WeightCode experiment on the CPU
+
+**WeightCode** (arXiv [2611.25476](https://arxiv.org/abs/2611.25476), code
+[Gen-Verse/WeightCode](https://github.com/Gen-Verse/WeightCode) at 297c24d): a frozen LLM writes a Python *weight
+program* that reads a trained network's weights and returns edited ones, in a NumPy-only sandbox, with at most 8
+checks of a candidate on held-out inputs. We replicate its cheapest experiment, which needs no GPU: **SCAN
+add-primitive "jump"** (Sec. 4.1, Table 2). A small Transformer (803,975 weights) trained on SCAN has seen "jump"
+only alone, so it gets every command such as "jump twice" wrong; the editor is given SCAN's grammar, 64 old
+commands and the "jump" training row.
+
+- **First, without an LLM**: `uv run weightcode reproduce scan` reruns the paper's published program; it rebuilt the
+  paper's edited network bit for bit (sha256 6c9bc3bdaf34) and its numbers (0.0 % → 99.8 %, 257 weights).
+- **Then a new session**, the paper's set-up unchanged: its harness and prompts (byte for byte the paper's
+  system and task prompts), the same instance (`ncc5c260f`, rebuilt from SCAN at the paper's commit; split and test
+  set hashes equal to the paper's), Claude Opus 5.5 at effort `max` through `claude -p` (Claude Code 2.1.332, the
+  paper 2.1.318), a 120-minute limit, 8 checks, the same keep rule. Billed to a Claude subscription.
+- **Test reading**: exact match on the paper's held-out test commands, by
+  [`weightcode/read_test.py`](weightcode/read_test.py) with WeightCode's own readout.
+
+| | Paper (session s9be29c2c302e4daa) | **Ours (session s1c042f98d0452e97)** |
+|---|---|---|
+| New commands with "jump" (2,568) | 0.0 % → 99.8 % | 0.0 % → **99.8 %** (99.77) |
+| Old commands (1,000) | 99.6 % → 99.6 % | 99.6 % → 99.5 % |
+| Weights changed | 257 of 803,975 | **129** of 803,975 |
+| Checks used, of 8 | 3 | 1 |
+| Session | 31 minutes, 129k output tokens, $5.11 at list price | 26.5 minutes, 137k output tokens (108k thinking), $4.98 at list price |
+
+The program Claude wrote, [`weightcode/center_jump_bias.py`](weightcode/center_jump_bias.py), finds what the
+paper's program found: "jump" lies far from the cluster of walk, look and run, so it replaces the embedding of
+"jump" with the mean of theirs (128 weights), then raises the JUMP output bias (1 weight) by the midpoint between
+the largest lead of walk/look/run at jump's slots and the smallest margin of a known command. The paper's program
+moves the same embedding to the same centroid and rewrites JUMP's output row as well as its bias (128 + 128 + 1 =
+257 weights); ours gets the same gain without the output row. It broke no old command of the check set (the keep
+rule allows 5) and one of the 1,000 test commands (−0.1 point). The harness's audit raised two soft flags, both for
+the editor saving its own program to a file and loading it to test it. The record is in
+[`weightcode/`](weightcode/): the program, its weight changes (`deltas.npz`), `run.json`, the keep decision and the
+full session transcript.
+
+## 5. How to run
 
 Python 3.12, CPU only except for `trainer.py`:
 
@@ -188,7 +227,7 @@ rsync -a part3 /scratch/$USER/info7375-p3/
 cd /scratch/$USER/info7375-p3 && sbatch -J wsp part3/trainer.sbatch --steps 1 --eval data/eval.jsonl
 ```
 
-## 5. Differences from the blog
+## 6. Differences from the blog
 
 | | Blog (experiment 5) | Here | Why |
 |---|---|---|---|
