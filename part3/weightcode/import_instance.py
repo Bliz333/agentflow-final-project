@@ -1,6 +1,7 @@
 """Bring the paper's scanskill instance ncc5c260f (HF weights/instances/ncc5c260f, wrsi.* formats) into this store.
-WeightCode's own routes do not rebuild it (train_scan.py trains another network; importing needs the network's
-private.json, which the dataset does not publish), so this copies it, as section 4 of ../README.md says:
+WeightCode's own routes do not rebuild it (train_scan.py trains another network; building an instance needs the
+trained model's own private record in the models store, which the dataset does not publish), so this copies the
+dataset's instance, as section 4 of ../README.md says:
     <WeightCode>/.venv/bin/python import_instance.py <WeightCode>/out/scan/downloads/hf/weights/instances/ncc5c260f
 
 Byte copies: model.npz, forward.py, evidence.npz. Namespace-only rewrites (wrsi.* -> weightcode.*): task.json,

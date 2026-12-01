@@ -217,8 +217,8 @@ for step in --install-raw --base "--condition addprim_jump" --verify; do .venv/b
 .venv/bin/python <this repo>/part3/weightcode/read_test.py . $WEIGHTCODE_RUNS/sessions/<session id>
 ```
 
-The paper's network is not rebuilt by WeightCode's own scripts (training gives another network, and importing it
-needs a file the dataset does not publish), so `import_instance.py` copies it from the dataset, renaming only the
+The paper's network is not rebuilt by WeightCode's own scripts (training gives another network, and building an
+instance needs the trained model's own private record, which the dataset does not publish), so `import_instance.py` copies it from the dataset, renaming only the
 `wrsi.*` schema names and paths, and checks every rewritten file against what the current code builds.
 
 ## 5. How to run
