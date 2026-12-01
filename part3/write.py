@@ -158,8 +158,14 @@ def prompt(name: str) -> str:
                   "100,000" if name == "Blackjack" else "1,000", stop)
 
 
-def render(game: str, files: list[str], inputs: str, output: str, s: dict, episodes: str, stop: str) -> str:
-    """The blog's prompt for a game (rules, source files under gymnasium/envs, input and output layout)."""
+RL_BASELINE = "networks of the same architecture trained by reinforcement learning on this game"
+
+
+def render(game: str, files: list[str], inputs: str, output: str, s: dict, episodes: str, stop: str,
+           baseline: str = RL_BASELINE) -> str:
+    """The blog's prompt for a game (rules, source files under gymnasium/envs, input and output layout);
+    `baseline` is what the score is compared with."""
+    network = " (the same architecture as the reinforcement-learning networks it will be compared with)" if baseline == RL_BASELINE else ""
     (n_in, hidden), (_, n_out) = s["W1"], s["W2"]
     sources = "\n\n".join(f"File gymnasium/envs/{f}:\n```{'xml' if f.endswith('.xml') else 'python'}\n"
                           f"{(SOURCE / f).read_text().rstrip()}\n```" for f in files)
@@ -174,12 +180,12 @@ The game's exact implementation (the Gymnasium package, version {gymnasium.__ver
 {inputs}
 {output}
 
-THE NETWORK (the same architecture as the reinforcement-learning networks it will be compared with): a multilayer perceptron with {n_in} inputs, one hidden layer of {hidden} units with tanh activations, and {n_out} outputs; {sum(np.prod(v) for v in s.values()):,} parameters:
+THE NETWORK{network}: a multilayer perceptron with {n_in} inputs, one hidden layer of {hidden} units with tanh activations, and {n_out} outputs; {sum(np.prod(v) for v in s.values()):,} parameters:
   h = tanh(x @ W1 + b1)          W1: {n_in} x {hidden}, b1: {hidden}
   out = h @ W2 + b2              W2: {hidden} x {n_out}, b2: {n_out}
 Row i of W1 holds the weights from input i to the {hidden} hidden units; column j of a weight matrix belongs to unit j of the next layer. EVERY WEIGHT STARTS AT 0; you set the weights you need.
 
-HOW YOUR NETWORK IS SCORED: its mean score (total reward) per episode over {episodes} episodes, each action sampled as described under THE OUTPUT{stop}. It is compared with networks of the same architecture trained by reinforcement learning on this game.
+HOW YOUR NETWORK IS SCORED: its mean score (total reward) per episode over {episodes} episodes, each action sampled as described under THE OUTPUT{stop}. It is compared with {baseline}.
 
 HOW TO WRITE THE WEIGHTS (numbers only; nothing is run). Write a code block whose opening line is three backticks followed by the word edits, one statement per line ('#' starts a comment; a long list may continue over the next lines). Tensors: W1, b1, W2, b2.
 
@@ -196,11 +202,16 @@ Statements apply in order; a later statement overwrites an earlier one. Only the
 
 
 def statements(reply: str) -> list[str]:
-    """The statements of the last edits block: comments removed, a list continued over lines joined."""
+    """The statements of the last edits block: comments removed, a list continued over lines joined. A line
+    that starts an assignment starts a new statement, so a missing ']' loses only its own statement."""
     blocks = re.findall(r"```edits[^\n]*\n(.*?)```", reply, re.S)
     out, current = [], ""
     for line in (blocks[-1] if blocks else "").splitlines():
-        current += " " + line.split("#")[0].strip()
+        line = line.split("#")[0].strip()
+        if current.strip() and re.match(r"[A-Za-z_]\w*\s*(\[|[-+*]?=)", line):
+            out.append(current.strip())
+            current = ""
+        current += " " + line
         if current.strip() and current.count("[") <= current.count("]"):
             out.append(current.strip())
             current = ""

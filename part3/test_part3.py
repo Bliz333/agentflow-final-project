@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import score
+import tasks
 import write
 
 EXAMPLE = write.prompt("CartPole").split("```edits\n")[1].split("```")[0]
@@ -45,3 +46,25 @@ def test_a_zero_network_acts_uniformly_at_random():
     space = write.ENVS["CliffWalking"].make().action_space
     actions = [score.act(net, np.eye(48)[36], space, rng) for _ in range(4000)]
     assert np.bincount(actions, minlength=4) == pytest.approx([1000] * 4, rel=0.1)
+
+
+def test_a_missing_bracket_loses_only_its_own_statement():
+    net, n, bad = write.read(write.shapes("CartPole"), "```edits\nW1[0:4, 0] = [1, 2, 3, 4\nb2[1] = 3\n```")
+    assert n == 2 and len(bad) == 1 and net["b2"][1] == 3
+
+
+def test_frozenlake_reference_is_the_optimum_within_the_time_limit():
+    task = {"family": "frozenlake", "env_id": "FrozenLake-v1", "hidden": 16,
+            "kwargs": {"desc": ["SFFF", "FHFH", "FFFH", "HFFG"], "is_slippery": False, "max_episode_steps": 6}}
+    best, rand = tasks.frozenlake_values(task)
+    assert best == 1.0 and 0 < rand < 0.05  # random play rarely finds the 6-step path
+    task["kwargs"]["max_episode_steps"] = 5  # the shortest path takes 6 steps
+    assert tasks.frozenlake_values(task)[0] == 0.0
+
+
+def test_the_reward_is_minus_one_without_edits_and_zero_for_the_zero_network():
+    task = {"family": "classic", "env_id": "MountainCar-v0", "perm": [1, 0], "scale": [1.0, 1.0], "hidden": 16,
+            "ref": -110.0, "zero": -200.0}
+    assert tasks.reward(task, "no block") == -1.0
+    assert tasks.reward(task, "```edits\nb1[0] = 0\n```") == 0.0
+    assert "MountainCar-v0 as solved, -110" in tasks.prompt(task)

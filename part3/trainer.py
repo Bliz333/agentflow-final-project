@@ -47,15 +47,16 @@ def masked_mean(x, mask):
     return (x * mask).sum() / mask.sum()
 
 
-def rollout(model, tok, batch, args):
-    """Replies to the tasks of `batch`, as the prompt+reply token ids, their attention mask, the mask of
-    the reply tokens up to the end of the reply, and the decoded text."""
+def rollout(model, tok, batch, args, temperature):
+    """Replies to the tasks of `batch` (greedy at temperature 0), as the prompt+reply token ids, their
+    attention mask, the mask of the reply tokens up to the end of the reply, and the decoded text."""
     chats = [tok.apply_chat_template([{"role": "system", "content": SYSTEM}, {"role": "user", "content": tasks.prompt(t)}],
                                      tokenize=False, add_generation_prompt=True) for t in batch]
     enc = tok(chats, return_tensors="pt", padding=True, padding_side="left").to(model.device)
     model.eval()
     with torch.no_grad():
-        seqs = model.generate(**enc, do_sample=True, temperature=args.temperature, top_p=1.0, top_k=0,
+        seqs = model.generate(**enc, do_sample=temperature > 0, temperature=temperature or None, top_p=1.0, top_k=0,
+                              repetition_penalty=1.0,  # Qwen's default 1.05 would sample from another distribution
                               max_new_tokens=args.max_new, pad_token_id=tok.pad_token_id)
     reply = seqs[:, enc.input_ids.shape[1]:]
     ended = torch.isin(reply, torch.tensor(model.generation_config.eos_token_id, device=reply.device))
@@ -66,7 +67,7 @@ def rollout(model, tok, batch, args):
 
 def ppo_step(model, head, optimizer, tok, batch, pool, args) -> dict:
     started = time.time()
-    seqs, mask, valid, texts = rollout(model, tok, batch, args)
+    seqs, mask, valid, texts = rollout(model, tok, batch, args, args.temperature)
     n = valid.shape[1]
     rewards = torch.tensor(pool.starmap(tasks.reward, [(t, r) for t, r in zip(batch, texts)]), device=valid.device)
     with torch.no_grad():  # in minibatches: the log-softmax over the vocabulary is large
@@ -111,6 +112,18 @@ def ppo_step(model, head, optimizer, tok, batch, pool, args) -> dict:
             "rewards": {t["id"]: r for t, r in zip(batch, rewards.tolist())}}
 
 
+def evaluate(model, tok, tasks_, pool, args) -> dict:
+    """The mean reward of one greedy reply per task, by family (week5 = the five week 5 games)."""
+    rewards = {}
+    for i in range(0, len(tasks_), args.batch):
+        batch = tasks_[i:i + args.batch]
+        texts = rollout(model, tok, batch, args, 0.0)[3]
+        rewards.update(zip([t["id"] for t in batch], pool.starmap(tasks.reward, [(t, r) for t, r in zip(batch, texts)])))
+    families = sorted({t["family"] for t in tasks_})
+    return {"eval": {f: sum(rewards[t["id"]] for t in tasks_ if t["family"] == f) /
+                        sum(t["family"] == f for t in tasks_) for f in families}, "eval_rewards": rewards}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
@@ -128,6 +141,7 @@ def main() -> None:
     parser.add_argument("--clip-value", type=float, default=0.2)
     parser.add_argument("--vf-coef", type=float, default=0.5)
     parser.add_argument("--lam", type=float, default=0.95)
+    parser.add_argument("--eval", help="evaluation tasks (data/eval.jsonl), scored after the last step")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
     random.seed(args.seed)
@@ -156,6 +170,11 @@ def main() -> None:
                 f.write(json.dumps(metrics) + "\n")
             model.save_pretrained(out / f"step_{step:04d}")
             torch.save(head.state_dict(), out / f"step_{step:04d}" / "value_head.pt")
+        if args.eval:
+            result = {"step": args.steps, **evaluate(model, tok, [json.loads(l) for l in open(args.eval)], pool, args)}
+            print(json.dumps(result["eval"]), flush=True)
+            with open(out / "eval.jsonl", "a") as f:
+                f.write(json.dumps(result) + "\n")
 
 
 if __name__ == "__main__":

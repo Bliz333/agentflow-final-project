@@ -29,7 +29,7 @@ from gymnasium.envs.toy_text.frozen_lake import generate_random_map
 
 import score
 import write
-from ppo import ENVS
+from ppo import ENVS, one_hot
 
 HERE = Path(__file__).resolve().parent
 EPISODES = 8  # episodes per reply during training
@@ -78,7 +78,7 @@ def features(task: dict):
     if task["family"] == "week5":
         return ENVS[task["name"]].features
     if task["family"] == "frozenlake":
-        return lambda obs: np.eye(len(task["kwargs"]["desc"]) ** 2)[obs]
+        return one_hot(len(task["kwargs"]["desc"]) ** 2)
     perm, scale = np.array(task["perm"]), np.array(task["scale"])
     return lambda obs: np.asarray(obs, dtype=np.float64)[perm] / scale
 
@@ -121,8 +121,11 @@ def prompt(task: dict) -> str:
         output = ("THE OUTPUT (2 numbers): output 0 is the mean and output 1 the natural log of the standard "
                   "deviation of a Gaussian; the action is mean + exp(output 1) * z with z drawn from a standard "
                   f"normal, clipped to [{space.low[0]:g}, {space.high[0]:g}].")
+    baseline = ("the best possible policy's success probability" if task["family"] == "frozenlake"
+                else f"the score at which Gymnasium counts {task['env_id']} as solved, {task['ref']:g}"
+                if task["env_id"] != "Pendulum-v1" else "a good controller's score, -200")
     return write.render(game, [SOURCES[task["env_id"]]], inputs, output, s, f"{EPISODES}",
-                        f"; an episode also stops after {steps:,} steps")
+                        f"; an episode also stops after {steps:,} steps", baseline)
 
 
 def frozenlake_values(task: dict) -> tuple[float, float]:

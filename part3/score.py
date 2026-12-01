@@ -2,7 +2,8 @@
 (100,000 for Blackjack, whose returns of -1/0/+1 need them), every action sampled from the network.
 
     python score.py                 # every environment that has a written network in networks/
-PPO: the best of the first 10 seeds (the blog takes the best of 3 to 10), picked on 100 other episodes."""
+PPO: the best of the first 10 seeds (the blog takes the best of 3 to 10), picked on a tenth as many other
+episodes (100; 10,000 for Blackjack)."""
 import json
 import multiprocessing as mp
 import sys
@@ -44,8 +45,7 @@ def returns(env: gym.Env, features, net: dict[str, np.ndarray], episodes: int, s
     return totals
 
 
-def ppo_net(name: str, run: int) -> dict[str, np.ndarray]:
-    checkpoint = torch.load(CHECKPOINTS / "ppo.pt")[name]
+def ppo_net(checkpoint: dict, run: int) -> dict[str, np.ndarray]:
     return {k: checkpoint[k][run].double().numpy() for k in ("W1", "b1", "W2", "b2")}
 
 
@@ -59,12 +59,12 @@ def summary(r: np.ndarray) -> dict[str, float]:
 
 
 def main(names: list[str]) -> None:
-    out = {}
+    out, checkpoints = {}, torch.load(CHECKPOINTS / "ppo.pt")
     with mp.get_context("fork").Pool() as pool:
         for name in names:
             written = dict(np.load(HERE / "networks" / f"{name}.npz"))
             episodes = EPISODES.get(name, 1000)
-            nets = [ppo_net(name, run) for run in range(SEEDS)]
+            nets = [ppo_net(checkpoints[name], run) for run in range(SEEDS)]
             finite = [run for run, net in enumerate(nets) if all(np.isfinite(w).all() for w in net.values())]
             picks = pool.map(_job, [(name, nets[run], 100 * episodes // 1000, PICK) for run in finite])
             best = finite[int(np.argmax([p.mean() for p in picks]))]

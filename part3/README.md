@@ -36,7 +36,8 @@ would teach an open 7B model to do the same.
   the blog.
 - **PPO**: the week 7 networks. Week 7 kept only the returns, so `ppo.py` trains them again with the same code,
   settings and seeds; it reproduces the week 7 numbers to the last digit (378, −35.5, 967, −42.4, −0.076). As in
-  the blog, PPO is its best seed: the best of the first 10 of the 100 runs, picked on 100 separate episodes.
+  the blog, PPO is its best seed: the best of the first 10 of the 100 runs, picked on a tenth as many separate
+  episodes as the score (100; 10,000 for Blackjack).
 - **Scoring**: the mean total reward over 1,000 episodes (100,000 for Blackjack, whose −1/0/+1 returns are too noisy
   with 1,000), every action sampled from the network, the environment's own time limit. Both networks play the same
   episodes (same reset seeds).
@@ -126,7 +127,9 @@ LoRA) to write networks from scratch, with PPO, and `tasks.py` makes writing a n
 
 The randomised maps, input orders, scales and widths mean a task can only be solved by reading its prompt, not
 by recalling a network; the out-of-distribution split asks whether the skill transfers to new games, which is
-what Astra showed in section 1.
+what Astra showed in section 1. Every prompt is the experiment 5 prompt, with the game's Gymnasium source; a
+training prompt says what its score is compared with (the optimum, or the "solved" threshold) instead of RL
+networks. `trainer.py --eval data/eval.jsonl` scores one greedy reply per evaluation task after training.
 
 **One PPO step** (Schulman et al. 2017, applied to language models as in Ouyang et al. 2022):
 
@@ -144,12 +147,20 @@ for 2 epochs, minibatches of 2 replies:
     AdamW step on the LoRA weights (r 16, α 32, all projections) and the value head
 ```
 
-**One full step** of Qwen2.5-7B-Instruct on one H200 of the Explorer cluster (`trainer.sbatch --steps 1`;
-metrics in [`results/trainer_step1.jsonl`](results/trainer_step1.jsonl)): 16 replies of 465 tokens on average,
-every one with a readable edits block; mean reward 0.018 (the best 0.15, on a Pendulum task; 12 of 16 at 0 or
-just below); KL 0, as the LoRA starts as the identity; 0.8 % of the reply tokens clipped in the update; 241 s
-for the step, 6 min 48 s for the job with loading. The untrained 7B writes networks that play about as well as
-the zero network, which is the gap the trainer is for. As the assignment asks, we stopped after one step.
+**One full step** of Qwen2.5-7B-Instruct on one H200 of the Explorer cluster
+(`trainer.sbatch --steps 1 --eval data/eval.jsonl`, 25 minutes for the job; metrics in
+[`results/trainer_step1.jsonl`](results/trainer_step1.jsonl) and [`results/trainer_eval.jsonl`](results/trainer_eval.jsonl)):
+
+- **The step** (323 s): 16 replies of 527 tokens on average, every one with a readable edits block; mean reward
+  −0.004, 12 of the 16 at 0 or below, the best 0.40 (a Pendulum task); KL 0, as the LoRA starts as the identity;
+  0.4 % of the reply tokens clipped in the update.
+- **The evaluation** after it (one greedy reply per task, 8 episodes each, so a single task's number is noisy):
+  94 of the 105 replies readable; mean reward −0.05 on the held-out FrozenLake tasks, −0.12 on the held-out
+  control tasks and −0.02 on the five week 5 games (Blackjack 0.80, LunarLander 0.13, CartPole and
+  InvertedPendulum about 0, CliffWalking −1: no readable edits block).
+
+An open 7B writes networks that play about as well as the zero network, against Astra's in section 1: that is
+the gap the trainer is for. As the assignment asks, we stopped after one step.
 
 ## 4. How to run
 
@@ -163,11 +174,19 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
                                        #   an existing runs/gpt-6-astra/<game>/answer.md is read, not asked again
 .venv/bin/python score.py              # results/scores.json (about 2 minutes)
 .venv/bin/python tasks.py              # data/train.jsonl and data/eval.jsonl (about 4 minutes)
-.venv/bin/python trainer.py --steps 1  # one PPO step of Qwen2.5-7B-Instruct on one GPU
+.venv/bin/python trainer.py --steps 1 --eval data/eval.jsonl   # one PPO step of Qwen2.5-7B-Instruct on
+                                       #   one GPU, then one greedy reply per evaluation task
 .venv/bin/python -m pytest test_part3.py
 ```
 
-On Explorer: copy `part3/` to `/scratch/$USER/info7375-p3/` and `sbatch -J wsp part3/trainer.sbatch --steps 1`.
+On Explorer, with the team's environment at `/scratch/$USER/envs/agentflow` plus `pip install -r requirements.txt`
+in it (it lacks Gymnasium) and Qwen2.5-7B-Instruct in `/scratch/$USER/hf-home`:
+
+```bash
+mkdir -p /scratch/$USER/info7375-p3/logs      # Slurm writes the job's log there
+rsync -a part3 /scratch/$USER/info7375-p3/
+cd /scratch/$USER/info7375-p3 && sbatch -J wsp part3/trainer.sbatch --steps 1 --eval data/eval.jsonl
+```
 
 ## 5. Differences from the blog
 
