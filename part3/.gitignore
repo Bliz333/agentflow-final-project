@@ -1,0 +1,8 @@
+# The Astra logs and the task datasets are results (the repository's .gitignore leaves out data/ and runs/)
+!data/
+!runs/
+runs/trainer/
+.codex_home/
+.venv/
+__pycache__/
+MUJOCO_LOG.TXT

@@ -1,0 +1,6 @@
+gymnasium[classic-control,box2d,mujoco,toy-text]==1.4.0
+torch==2.15.0
+numpy==2.5.4
+transformers==5.19.0
+peft==0.21.2
+pytest

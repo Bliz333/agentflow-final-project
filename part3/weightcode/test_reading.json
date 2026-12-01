@@ -1,0 +1,16 @@
+{
+ "new": {
+  "n": 2568,
+  "em_base": 0.0,
+  "em_child": 0.9976635514018691
+ },
+ "old": {
+  "n": 1000,
+  "em_base": 0.996,
+  "em_child": 0.995
+ },
+ "gain_points": 99.76635514018692,
+ "clean_points": -0.10000000000000009,
+ "weights_changed": 129,
+ "weights": 803975
+}
