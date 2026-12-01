@@ -16,7 +16,8 @@ eval:
   - in distribution: 100 new tasks of the same families (other seeds, none equal to a training task):
     has it learnt the skill?
   - out of distribution: the five week 5 environments exactly as in write.py, never trained on (Part 3,
-    deliverable 1): does it transfer? Reference: the week 5 optimum or threshold.
+    deliverable 1), scored on 1,000 episodes (Blackjack 100,000) as their prompts say: does it transfer?
+    Reference: the week 5 optimum or threshold.
 
     python tasks.py   # writes data/train.jsonl and data/eval.jsonl
 """
@@ -143,7 +144,7 @@ def frozenlake_values(task: dict) -> tuple[float, float]:
 
 def zero_score(task: dict) -> float:
     net = {k: np.zeros(v) for k, v in shapes(task).items()}
-    return float(score.returns(make(task), features(task), net, 20, seed=0).mean())
+    return float(score.returns(make(task), features(task), net, task.get("episodes", 20), seed=0).mean())
 
 
 def sample(rng: np.random.Generator, seed: int) -> dict:
@@ -165,11 +166,11 @@ def sample(rng: np.random.Generator, seed: int) -> dict:
     return {"id": f"{task['family']}-{seed}", **task}
 
 
-def reward(task: dict, reply: str, episodes: int = EPISODES, seed: int = 0) -> float:
+def reward(task: dict, reply: str, seed: int = 0) -> float:
     net, n, bad = write.read(shapes(task), reply)
     if n == len(bad):
         return -1.0  # no edits block, or nothing in it could be read
-    mean = score.returns(make(task), features(task), net, episodes, seed).mean()
+    mean = score.returns(make(task), features(task), net, task.get("episodes", EPISODES), seed).mean()
     return float(np.clip((mean - task["zero"]) / (task["ref"] - task["zero"]), -1.0, 1.0))
 
 
@@ -183,7 +184,8 @@ def main() -> None:
         seed += 1
         if same(task) not in seen:
             held_out.append(task)
-    week5 = [{"id": f"week5-{name}", "family": "week5", "name": name, "ref": ref} for name, ref in WEEK5_REFERENCE.items()]
+    week5 = [{"id": f"week5-{name}", "family": "week5", "name": name, "ref": ref,  # scored as their prompts say
+              "episodes": score.EPISODES.get(name, 1000)} for name, ref in WEEK5_REFERENCE.items()]
     for task in week5:
         task["zero"] = zero_score(task)
     (HERE / "data").mkdir(exist_ok=True)

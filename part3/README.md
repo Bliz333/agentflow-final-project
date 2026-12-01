@@ -17,7 +17,7 @@ would teach an open 7B model to do the same; for extra credit, an experiment of 
 | [`runs/gpt-6-astra/`](runs/gpt-6-astra/) | Every prompt sent to Astra, its reply and the Codex event log (reasoning summaries, token counts) |
 | [`networks/`](networks/) | The networks Astra wrote |
 | [`test_part3.py`](test_part3.py) | Tests without an LLM: the reader, the prompt, the scorer, the reward |
-| [`weightcode/`](weightcode/) | Extra credit: a new WeightCode session on SCAN with Claude Opus 5.5, and its test reading |
+| [`weightcode/`](weightcode/) | Extra credit: a new WeightCode session on SCAN with Claude Opus 5.5, its test reading, and the script that imports the paper's network |
 
 ## 1. Astra against PPO on the five week 5 environments
 
@@ -149,18 +149,18 @@ for 2 epochs, minibatches of 2 replies:
 ```
 
 **One full step** of Qwen2.5-7B-Instruct on one H200 of the Explorer cluster
-(`trainer.sbatch --steps 1 --eval data/eval.jsonl`, 25 minutes for the job; metrics in
+(`trainer.sbatch --steps 1 --eval data/eval.jsonl`, 27 minutes for the job; metrics in
 [`results/trainer_step1.jsonl`](results/trainer_step1.jsonl) and [`results/trainer_eval.jsonl`](results/trainer_eval.jsonl)):
 
-- **The step** (323 s): 16 replies of 527 tokens on average, every one with a readable edits block; mean reward
-  −0.004, 12 of the 16 at 0 or below, the best 0.40 (a Pendulum task); KL 0, as the LoRA starts as the identity;
-  0.4 % of the reply tokens clipped in the update.
-- **The evaluation** after it (one greedy reply per task, 8 episodes each, so a single task's number is noisy):
-  94 of the 105 replies readable; mean reward −0.05 on the held-out FrozenLake tasks, −0.12 on the held-out
-  control tasks and −0.02 on the five week 5 games (Blackjack 0.80, LunarLander 0.13, CartPole and
-  InvertedPendulum about 0, CliffWalking −1: no readable edits block).
+- **The step** (252 s): 16 replies of 535 tokens on average, every one with a readable edits block; mean reward
+  −0.04, none above 0 (the best, 0.0, a MountainCar task); KL 0, as the LoRA starts as the identity; 0.6 % of the
+  reply tokens clipped in the update.
+- **The evaluation** after it (one greedy reply per task; 8 episodes per held-out task, so a single one of them is
+  noisy, and the week 5 games scored as in section 1): 82 of the 105 replies readable; mean reward −0.28 on the
+  held-out FrozenLake tasks, −0.13 on the held-out control tasks and −0.23 on the five week 5 games (CartPole
+  −0.02, LunarLander −0.11, InvertedPendulum −0.01, Blackjack 0.00, CliffWalking −1: no readable edits block).
 
-An open 7B writes networks that play about as well as the zero network, against Astra's in section 1: that is
+An open 7B writes networks that play no better than the zero network (a little worse on average), against Astra's in section 1: that is
 the gap the trainer is for. As the assignment asks, we stopped after one step.
 
 ## 4. Extra credit: a WeightCode experiment on the CPU
@@ -175,10 +175,13 @@ commands and the "jump" training row.
 
 - **First, without an LLM**: `uv run weightcode reproduce scan` reruns the paper's published program; it rebuilt the
   paper's edited network bit for bit (sha256 6c9bc3bdaf34) and its numbers (0.0 % → 99.8 %, 257 weights).
-- **Then a new session**, the paper's set-up unchanged: its harness and prompts (byte for byte the paper's
-  system and task prompts), the same instance (`ncc5c260f`, rebuilt from SCAN at the paper's commit; split and test
-  set hashes equal to the paper's), Claude Opus 5.5 at effort `max` through `claude -p` (Claude Code 2.1.332, the
-  paper 2.1.318), a 120-minute limit, 8 checks, the same keep rule. Billed to a Claude subscription.
+- **Then a new session** with the paper's settings: the public harness, the paper's system and task prompts byte
+  for byte, the same network (instance `ncc5c260f`) and data splits (SCAN at the paper's commit; split and test-set
+  hashes equal to the paper's), Claude Opus 5.5 at effort `max` through `claude -p`, a 120-minute limit, 8 checks
+  and the same keep rule; billed to a Claude subscription. What differs from the paper's own run: the public
+  harness (297c24d) is not the authors' internal one, so its tools are named `mcp__weightcode__*` instead of
+  `mcp__wrsi__*`, two of the files the editor reads carry `weightcode.*` instead of `wrsi.*` schema names, and
+  the program driver differs; Claude Code is 2.1.332 instead of 2.1.318.
 - **Test reading**: exact match on the paper's held-out test commands, by
   [`weightcode/read_test.py`](weightcode/read_test.py) with WeightCode's own readout.
 
@@ -198,8 +201,25 @@ moves the same embedding to the same centroid and rewrites JUMP's output row as 
 257 weights); ours gets the same gain without the output row. It broke no old command of the check set (the keep
 rule allows 5) and one of the 1,000 test commands (−0.1 point). The harness's audit raised two soft flags, both for
 the editor saving its own program to a file and loading it to test it. The record is in
-[`weightcode/`](weightcode/): the program, its weight changes (`deltas.npz`), `run.json`, the keep decision and the
-full session transcript.
+[`weightcode/`](weightcode/): the program, its weight changes (`deltas.npz`), `run.json`, the keep decision, the test
+reading and the full session transcript.
+
+To rerun it, in a clone of WeightCode at 297c24d (Linux; the store is three empty directories):
+
+```bash
+uv sync --locked && uv run weightcode reproduce scan   # the paper's program, no LLM, ~2 minutes
+uv sync --locked --extra train                          # prepare_scan.py records torch's version; use .venv/bin/python from here
+export WEIGHTCODE_PRIVATE=$STORE/private WEIGHTCODE_SEALED=$STORE/sealed WEIGHTCODE_RUNS=$STORE/runs
+for step in --install-raw --base "--condition addprim_jump" --verify; do .venv/bin/python scripts/prepare_scan.py $step; done
+.venv/bin/python <this repo>/part3/weightcode/import_instance.py out/scan/downloads/hf/weights/instances/ncc5c260f
+.venv/bin/python scripts/run_editor_session.py --instance ncc5c260f --arm LEARN --repeat 0 --model claude-opus-5-5 \
+  --effort max --wall-timeout-min 120 --retention-floor-frac 0.005 --seqskill-variant scan_rule --lift-rel-frob
+.venv/bin/python <this repo>/part3/weightcode/read_test.py . $WEIGHTCODE_RUNS/sessions/<session id>
+```
+
+The paper's network is not rebuilt by WeightCode's own scripts (training gives another network, and importing it
+needs a file the dataset does not publish), so `import_instance.py` copies it from the dataset, renaming only the
+`wrsi.*` schema names and paths, and checks every rewritten file against what the current code builds.
 
 ## 5. How to run
 

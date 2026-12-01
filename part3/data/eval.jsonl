@@ -98,8 +98,8 @@
 {"id": "frozenlake-100115", "family": "frozenlake", "env_id": "FrozenLake-v1", "kwargs": {"desc": ["SFFF", "HFFF", "HFFF", "FFFG"], "is_slippery": true, "max_episode_steps": 100}, "hidden": 64, "ref": 0.9998992439685612, "zero": 0.1079928793465442}
 {"id": "classic-100116", "family": "classic", "env_id": "Pendulum-v1", "perm": [0, 1, 2], "scale": [4.0, 0.5, 0.25], "hidden": 16, "ref": -200.0, "zero": -1239.7555374628848}
 {"id": "frozenlake-100117", "family": "frozenlake", "env_id": "FrozenLake-v1", "kwargs": {"desc": ["SFFFFFFF", "HFFHFFFF", "FFHFFFFF", "FFHFFFHF", "HFFFFFFF", "FHFFFFFF", "FFFFFHFH", "FHFFFFFG"], "is_slippery": false, "max_episode_steps": 200}, "hidden": 64, "ref": 1.0, "zero": 8.777542754779509e-05}
-{"id": "week5-CartPole", "family": "week5", "name": "CartPole", "ref": 500.0, "zero": 23.75}
-{"id": "week5-LunarLander", "family": "week5", "name": "LunarLander", "ref": 200.0, "zero": -192.22609370944687}
-{"id": "week5-InvertedPendulum", "family": "week5", "name": "InvertedPendulum", "ref": 1000.0, "zero": 7.95}
-{"id": "week5-CliffWalking", "family": "week5", "name": "CliffWalking", "ref": -13.0, "zero": -1916.7}
-{"id": "week5-Blackjack", "family": "week5", "name": "Blackjack", "ref": -0.043, "zero": -0.45}
+{"id": "week5-CartPole", "family": "week5", "name": "CartPole", "ref": 500.0, "episodes": 1000, "zero": 21.739}
+{"id": "week5-LunarLander", "family": "week5", "name": "LunarLander", "ref": 200.0, "episodes": 1000, "zero": -181.5438789302976}
+{"id": "week5-InvertedPendulum", "family": "week5", "name": "InvertedPendulum", "ref": 1000.0, "episodes": 1000, "zero": 7.427}
+{"id": "week5-CliffWalking", "family": "week5", "name": "CliffWalking", "ref": -13.0, "episodes": 1000, "zero": -2066.262}
+{"id": "week5-Blackjack", "family": "week5", "name": "Blackjack", "ref": -0.043, "episodes": 100000, "zero": -0.39578}
